@@ -27,9 +27,9 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 	useEffect(() => {
 		const container = containerRef.current;
 		if (!container) return;
-		const wrapper = container.parentElement?.parentElement;
-		if (!wrapper) return;
-		wrapper.style.height = "100%";
+		const frame = container.parentElement;
+		const pane = container.closest("[data-files-shown]");
+		if (!frame || !pane) return;
 		const controller = new AbortController();
 		const document = container.ownerDocument;
 		const sheet = new CSSStyleSheet();
@@ -42,7 +42,11 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		function fitWidth() {
 			if (viewer.pagesCount && container?.clientWidth) viewer.currentScaleValue = "page-width";
 		}
-		const resize = new ResizeObserver(fitWidth);
+		const resize = new ResizeObserver(() => {
+			frame.style.height = `${pane.clientHeight}px`;
+			fitWidth();
+		});
+		resize.observe(pane);
 		resize.observe(container);
 		eventBus.on("pagesinit", fitWidth);
 		let task: PDFDocumentLoadingTask | undefined;
@@ -67,7 +71,6 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 			if (!controller.signal.aborted) report({ kind: "failed", text: String(error) });
 		});
 		return () => {
-			wrapper.style.removeProperty("height");
 			controller.abort();
 			resize.disconnect();
 			viewer.setDocument(null);
@@ -76,7 +79,7 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		};
 	}, [file]);
 	return (
-		<div data-pdf-file={file.path} style={{ position: "relative", height: "100%" }}>
+		<div data-pdf-file={file.path} style={{ position: "relative" }}>
 			<div ref={containerRef} style={{ position: "absolute", inset: 0, overflow: "auto" }}>
 				<div className="pdfViewer" />
 			</div>
