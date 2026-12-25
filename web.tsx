@@ -2,6 +2,7 @@ import { defineFacet, Translations, withAbortSignal } from "@earendil-works/pi-r
 import { useAction } from "@earendil-works/pi-roam/v1/web";
 import { type FileViewerProps, fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
 import { pdfWorkerPath } from "./pdf-worker-path.ts";
 import { pdfViewerPlugin } from "./plugin.ts";
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask } from "./vendor/pdf.mjs";
@@ -48,30 +49,64 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		});
 		resize.observe(pane);
 		resize.observe(container);
-		eventBus.on("pagesinit", fitWidth);
-		let task: PDFDocumentLoadingTask | undefined;
-		report({ kind: "loading" });
-		async function load() {
-			const result = await ask(async (context) => {
-				const ctx = withAbortSignal(controller.signal, context);
-				const response = await fetch(await file.url("once", ctx), { signal: ctx.abortSignal });
-				if (!response.ok) throw new Error(`PDF download failed (HTTP ${response.status}).`);
-				return new Uint8Array(await response.arrayBuffer());
-			});
-			if (controller.signal.aborted) return;
-			if (result.kind === "failed") throw new Error(result.error);
-			if (result.kind !== "done") return;
-			task = getDocument({ data: result.value });
-			const pdf = await task.promise;
-			if (controller.signal.aborted) return;
-			viewer.setDocument(pdf);
-			report({ kind: "shown" });
-		}
-		void load().catch((error) => {
-			if (!controller.signal.aborted) report({ kind: "failed", text: String(error) });
+		let pageNumber = 0;
+		let offset = 0;
+		eventBus.on("pagesinit", () => {
+			fitWidth();
+			if (!pageNumber) return;
+			const page = viewer.getPageView(Math.min(pageNumber, viewer.pagesCount) - 1).div;
+			container.scrollTop = page.offsetTop + offset;
 		});
+		let task: PDFDocumentLoadingTask | undefined;
+		let pending: PDFDocumentLoadingTask | undefined;
+		let trailer: Uint8Array | undefined;
+		let timer: number;
+		let url: string | undefined;
+		const { signal } = controller;
+		report({ kind: "loading" });
+		async function refresh() {
+			try {
+				if (task && (document.hidden || !container?.clientHeight)) return;
+				if (!url) {
+					const result = await ask((context) => file.url("hour", withAbortSignal(signal, context)));
+					if (signal.aborted) return;
+					if (result.kind === "failed") throw new Error(result.error);
+					if (result.kind !== "done") return;
+					url = result.value;
+				}
+				const bytes = await changedPdf(url, trailer, signal);
+				if (!bytes || signal.aborted) return;
+				const nextTrailer = pdfTrailer(bytes);
+				pending = getDocument({ data: bytes });
+				const pdf = await pending.promise;
+				await pdf.getPage(1);
+				if (signal.aborted) return;
+				if (task && container) {
+					pageNumber = viewer.currentPageNumber;
+					offset = container.scrollTop - viewer.getPageView(pageNumber - 1).div.offsetTop;
+				}
+				const previous = task;
+				viewer.setDocument(pdf);
+				task = pending;
+				pending = undefined;
+				trailer = nextTrailer;
+				if (previous) void previous.destroy();
+				else report({ kind: "shown" });
+			} catch (error) {
+				if (signal.aborted) return;
+				url = undefined;
+				void pending?.destroy();
+				pending = undefined;
+				if (!task) report({ kind: "failed", text: String(error) });
+			} finally {
+				if (!signal.aborted) timer = window.setTimeout(refresh, 2000);
+			}
+		}
+		void refresh();
 		return () => {
 			controller.abort();
+			window.clearTimeout(timer);
+			void pending?.destroy();
 			resize.disconnect();
 			viewer.setDocument(null);
 			void task?.destroy();
