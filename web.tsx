@@ -27,10 +27,13 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 	useEffect(() => {
 		const container = containerRef.current;
 		if (!container) return;
+		const wrapper = container.parentElement?.parentElement;
+		if (!wrapper) return;
+		wrapper.style.height = "100%";
 		const controller = new AbortController();
 		const document = container.ownerDocument;
 		const sheet = new CSSStyleSheet();
-		sheet.replaceSync(`div:has(> [data-pdf-file]) {height: 100%} ${css}`);
+		sheet.replaceSync(css);
 		document.adoptedStyleSheets.push(sheet);
 		GlobalWorkerOptions.workerSrc = pdfWorkerPath;
 		const eventBus = new EventBus();
@@ -64,6 +67,7 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 			if (!controller.signal.aborted) report({ kind: "failed", text: String(error) });
 		});
 		return () => {
+			wrapper.style.removeProperty("height");
 			controller.abort();
 			resize.disconnect();
 			viewer.setDocument(null);
