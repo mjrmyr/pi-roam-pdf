@@ -30,7 +30,7 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		const controller = new AbortController();
 		const document = container.ownerDocument;
 		const sheet = new CSSStyleSheet();
-		sheet.replaceSync(css);
+		sheet.replaceSync(`div:has(> [data-pdf-file]) {height: 100%} ${css}`);
 		document.adoptedStyleSheets.push(sheet);
 		GlobalWorkerOptions.workerSrc = pdfWorkerPath;
 		const eventBus = new EventBus();
@@ -42,7 +42,6 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		const resize = new ResizeObserver(fitWidth);
 		resize.observe(container);
 		eventBus.on("pagesinit", fitWidth);
-		eventBus.on("pagesloaded", fitWidth);
 		let task: PDFDocumentLoadingTask | undefined;
 		report({ kind: "loading" });
 		async function load() {
@@ -73,7 +72,7 @@ function PdfViewer({ file, onStatus }: FileViewerProps) {
 		};
 	}, [file]);
 	return (
-		<div data-pdf-file={file.path} style={{ position: "relative", height: "100%", minHeight: 320 }}>
+		<div data-pdf-file={file.path} style={{ position: "relative", height: "100%" }}>
 			<div ref={containerRef} style={{ position: "absolute", inset: 0, overflow: "auto" }}>
 				<div className="pdfViewer" />
 			</div>
