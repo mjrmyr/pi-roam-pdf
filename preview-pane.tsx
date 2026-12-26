@@ -55,7 +55,10 @@ function PreviewedPdf({ session, target }: { readonly session: SessionId; readon
 					? status.text
 					: undefined;
 	return (
-		<div data-pdf-preview="" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+		<div
+			data-pdf-preview=""
+			style={{ display: "flex", flexDirection: "column", flex: 1, contain: "size", minHeight: 0, minWidth: 0 }}
+		>
 			{problem === undefined ? null : <Text role="alert">{problem}</Text>}
 			{file === undefined ? null : <PdfViewer file={file} onStatus={setStatus} />}
 		</div>
