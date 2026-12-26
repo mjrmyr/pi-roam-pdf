@@ -1,5 +1,5 @@
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
-import { useAction } from "@earendil-works/pi-roam/v1/web";
+import { plugin, slotOf, useAction, useHost } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
@@ -8,7 +8,13 @@ import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask } from ".
 import css from "./vendor/style.mjs";
 import { EventBus, PDFLinkService, PDFViewer } from "./vendor/viewer.mjs";
 
+type ReadingPosition = { pageNumber: number; offset: number };
+const readingPositions = plugin("km.pdf-viewer").pageSlot<ReadingPosition | undefined>("reading-position", {
+	initial: undefined,
+});
+
 export function PdfViewer({ file, onStatus }: FileViewerProps) {
+	const host = useHost();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const ask = useEffectEvent(useAction().overlap);
 	const report = useEffectEvent(onStatus);
@@ -29,8 +35,16 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 		const options = { container, eventBus, linkService, abortSignal: controller.signal };
 		const viewer = new PDFViewer(options);
 		linkService.setViewer(viewer);
+		const session = container.closest("[data-coding-session]")?.getAttribute("data-coding-session");
+		const position = slotOf(host, readingPositions, JSON.stringify([session, file.path]));
+		let restore: ReadingPosition | undefined;
 		function fitWidth() {
-			if (viewer.pagesCount && container?.clientWidth) viewer.currentScaleValue = "page-width";
+			if (!viewer.pagesCount || !container?.clientWidth || !container.clientHeight) return;
+			viewer.currentScaleValue = "page-width";
+			if (!restore) return;
+			const page = viewer.getPageView(Math.min(restore.pageNumber, viewer.pagesCount) - 1).div;
+			container.scrollTop = page.offsetTop + restore.offset;
+			restore = undefined;
 		}
 		const resize = new ResizeObserver(() => {
 			frame.style.height = `${pane.clientHeight}px`;
@@ -38,13 +52,12 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 		});
 		resize.observe(pane);
 		resize.observe(container);
-		let pageNumber = 0;
-		let offset = 0;
-		eventBus.on("pagesinit", () => {
-			fitWidth();
-			if (!pageNumber) return;
-			const page = viewer.getPageView(Math.min(pageNumber, viewer.pagesCount) - 1).div;
-			container.scrollTop = page.offsetTop + offset;
+		eventBus.on("pagesinit", fitWidth);
+		eventBus.on("updateviewarea", ({ location }: { location: { pageNumber: number } }) => {
+			if (restore || !container.clientHeight) return;
+			const pageNumber = location.pageNumber;
+			const page = viewer.getPageView(pageNumber - 1).div;
+			position.set({ pageNumber, offset: container.scrollTop - page.offsetTop });
 		});
 		let task: PDFDocumentLoadingTask | undefined;
 		let pending: PDFDocumentLoadingTask | undefined;
@@ -70,10 +83,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 				const pdf = await pending.promise;
 				await pdf.getPage(1);
 				if (signal.aborted) return;
-				if (task && container) {
-					pageNumber = viewer.currentPageNumber;
-					offset = container.scrollTop - viewer.getPageView(pageNumber - 1).div.offsetTop;
-				}
+				restore = container?.dataset.restoring === undefined ? position.read() : undefined;
 				const previous = task;
 				linkService.setDocument(pdf);
 				viewer.setDocument(pdf);
@@ -103,7 +113,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 			void task?.destroy();
 			document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
 		};
-	}, [file]);
+	}, [file, host]);
 	return (
 		<div data-pdf-file={file.path} style={{ position: "relative" }}>
 			<div ref={containerRef} style={{ position: "absolute", inset: 0, overflow: "auto" }}>
