@@ -6,7 +6,7 @@ import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
 import { pdfWorkerPath } from "./pdf-worker-path.ts";
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask } from "./vendor/pdf.mjs";
 import css from "./vendor/style.mjs";
-import { EventBus, PDFViewer } from "./vendor/viewer.mjs";
+import { EventBus, PDFLinkService, PDFViewer } from "./vendor/viewer.mjs";
 
 export function PdfViewer({ file, onStatus }: FileViewerProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -25,8 +25,10 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 		document.adoptedStyleSheets.push(sheet);
 		GlobalWorkerOptions.workerSrc = pdfWorkerPath;
 		const eventBus = new EventBus();
-		const options = { container, eventBus, abortSignal: controller.signal };
+		const linkService = new PDFLinkService({ eventBus, ignoreDestinationZoom: true });
+		const options = { container, eventBus, linkService, abortSignal: controller.signal };
 		const viewer = new PDFViewer(options);
+		linkService.setViewer(viewer);
 		function fitWidth() {
 			if (viewer.pagesCount && container?.clientWidth) viewer.currentScaleValue = "page-width";
 		}
@@ -73,6 +75,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 					offset = container.scrollTop - viewer.getPageView(pageNumber - 1).div.offsetTop;
 				}
 				const previous = task;
+				linkService.setDocument(pdf);
 				viewer.setDocument(pdf);
 				task = pending;
 				pending = undefined;
@@ -95,6 +98,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 			window.clearTimeout(timer);
 			void pending?.destroy();
 			resize.disconnect();
+			linkService.setDocument(null);
 			viewer.setDocument(null);
 			void task?.destroy();
 			document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
