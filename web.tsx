@@ -1,9 +1,9 @@
 import { defineFacet, lastName, Translations } from "@earendil-works/pi-roam/v1";
-import { DescriptionIcon, plugin } from "@earendil-works/pi-roam/v1/web";
+import { command, DescriptionIcon, plugin } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-
 import { messages } from "./messages.ts";
+import { NavigatePdf } from "./navigate.ts";
 import { PdfViewer } from "./pdf-viewer.tsx";
 import { PdfPreviewPaneView, previewRoute } from "./preview-pane.tsx";
 import { previewTarget } from "./preview-target.ts";
@@ -11,6 +11,7 @@ import { previewTarget } from "./preview-target.ts";
 const PdfPreviewPane = plugin("km.pdf-viewer").sidePart<string | undefined>("preview");
 
 export default defineFacet((_host, self) => {
+	command(self, NavigatePdf);
 	self.contribute(Translations, messages.translations);
 	fileViewer(self, {
 		viewer: "km.pdf-viewer.pdf",

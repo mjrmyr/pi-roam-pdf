@@ -1,7 +1,8 @@
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
-import { plugin, slotOf, useAction, useHost } from "@earendil-works/pi-roam/v1/web";
+import { CommandScope, plugin, slotOf, useAction, useCommand, useHost } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
 import { useEffect, useEffectEvent, useRef } from "react";
+import { NavigatePdf, navigatePdf } from "./navigate.ts";
 import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
 import { pdfWorkerPath } from "./pdf-worker-path.ts";
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask } from "./vendor/pdf.mjs";
@@ -13,7 +14,20 @@ const readingPositions = plugin("km.pdf-viewer").pageSlot<ReadingPosition | unde
 	initial: undefined,
 });
 
-export function PdfViewer({ file, onStatus }: FileViewerProps) {
+export function PdfViewer(props: FileViewerProps) {
+	return (
+		<CommandScope>
+			<Reader {...props} />
+		</CommandScope>
+	);
+}
+function Reader({ file, onStatus }: FileViewerProps) {
+	const current = useRef<PDFViewer | null>(null);
+	useCommand(NavigatePdf, async (move) => {
+		const viewer = current.current;
+		const container = containerRef.current;
+		return viewer && container ? navigatePdf(viewer, container, move) : "No PDF is ready.";
+	});
 	const host = useHost();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const ask = useEffectEvent(useAction().overlap);
@@ -35,6 +49,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 		const options = { container, eventBus, linkService, abortSignal: controller.signal };
 		const viewer = new PDFViewer(options);
 		linkService.setViewer(viewer);
+		current.current = viewer;
 		const session = container.closest("[data-coding-session]")?.getAttribute("data-coding-session");
 		const position = slotOf(host, readingPositions, JSON.stringify([session, file.path]));
 		let restore: ReadingPosition | undefined;
@@ -104,6 +119,7 @@ export function PdfViewer({ file, onStatus }: FileViewerProps) {
 		}
 		void refresh();
 		return () => {
+			current.current = null;
 			controller.abort();
 			window.clearTimeout(timer);
 			void pending?.destroy();
