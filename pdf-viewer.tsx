@@ -1,7 +1,7 @@
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { CommandScope, plugin, slotOf, useAction, useCommand, useHost } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { NavigatePdf, navigatePdf } from "./navigate.ts";
 import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
 import { pdfWorkerPath } from "./pdf-worker-path.ts";
@@ -23,11 +23,17 @@ export function PdfViewer(props: FileViewerProps) {
 }
 function Reader({ file, onStatus }: FileViewerProps) {
 	const current = useRef<PDFViewer | null>(null);
-	useCommand(NavigatePdf, async (move) => {
-		const viewer = current.current;
-		const container = containerRef.current;
-		return viewer && container ? navigatePdf(viewer, container, move) : "No PDF is ready.";
-	});
+	const [ready, setReady] = useState(false);
+	useCommand(
+		NavigatePdf,
+		ready
+			? async (move) => {
+					const viewer = current.current;
+					const container = containerRef.current;
+					return viewer && container ? navigatePdf(viewer, container, move) : "No PDF is ready.";
+				}
+			: undefined,
+	);
 	const host = useHost();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const ask = useEffectEvent(useAction().overlap);
@@ -67,7 +73,11 @@ function Reader({ file, onStatus }: FileViewerProps) {
 		});
 		resize.observe(pane);
 		resize.observe(container);
-		eventBus.on("pagesinit", fitWidth);
+		eventBus.on("pagesinit", () => {
+			if (controller.signal.aborted) return;
+			fitWidth();
+			setReady(true);
+		});
 		eventBus.on("updateviewarea", ({ location }: { location: { pageNumber: number } }) => {
 			if (restore || !container.clientHeight) return;
 			const pageNumber = location.pageNumber;
@@ -101,6 +111,7 @@ function Reader({ file, onStatus }: FileViewerProps) {
 				restore = container?.dataset.restoring === undefined ? position.read() : undefined;
 				const previous = task;
 				linkService.setDocument(pdf);
+				setReady(false);
 				viewer.setDocument(pdf);
 				task = pending;
 				pending = undefined;
@@ -120,6 +131,7 @@ function Reader({ file, onStatus }: FileViewerProps) {
 		void refresh();
 		return () => {
 			current.current = null;
+			setReady(false);
 			controller.abort();
 			window.clearTimeout(timer);
 			void pending?.destroy();
