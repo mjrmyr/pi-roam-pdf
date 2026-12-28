@@ -1,7 +1,7 @@
 import { pathSegments, segmentsPath } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 
-export const PREVIEW_PART = "km.pdf-viewer.preview";
+export const PREVIEW_PART = "mjrmyr.pdf-viewer.preview";
 
 export type PreviewTarget = { readonly machine: MachineId; readonly path: string };
 

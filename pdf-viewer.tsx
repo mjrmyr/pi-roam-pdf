@@ -10,7 +10,7 @@ import css from "./vendor/style.mjs";
 import { EventBus, PDFLinkService, PDFViewer } from "./vendor/viewer.mjs";
 
 type ReadingPosition = { pageNumber: number; offset: number };
-const readingPositions = plugin("km.pdf-viewer").pageSlot<ReadingPosition | undefined>("reading-position", {
+const readingPositions = plugin("mjrmyr.pdf-viewer").pageSlot<ReadingPosition | undefined>("reading-position", {
 	initial: undefined,
 });
 

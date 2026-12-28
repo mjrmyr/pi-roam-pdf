@@ -5,7 +5,7 @@ import { answered, defineTool, HarnessPlugins, SessionHarness, Shows } from "@ea
 import { pdfViewerPlugin } from "./plugin.ts";
 import { PREVIEW_PART, previewValue } from "./preview-target.ts";
 
-const NAMESPACE = "km__pdf_viewer";
+const NAMESPACE = "mjrmyr__pdf_viewer";
 
 export default defineFacet((host) => {
 	contribute(host, pdfViewerPlugin.id("agent"), (self) => {

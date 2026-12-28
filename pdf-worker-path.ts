@@ -1,1 +1,1 @@
-export const pdfWorkerPath = "/x/km.pdf-viewer/pdf.worker.mjs";
+export const pdfWorkerPath = "/x/mjrmyr.pdf-viewer/pdf.worker.mjs";

@@ -8,13 +8,13 @@ import { PdfViewer } from "./pdf-viewer.tsx";
 import { PdfPreviewPaneView, previewRoute } from "./preview-pane.tsx";
 import { previewTarget } from "./preview-target.ts";
 
-const PdfPreviewPane = plugin("km.pdf-viewer").sidePart<string | undefined>("preview");
+const PdfPreviewPane = plugin("mjrmyr.pdf-viewer").sidePart<string | undefined>("preview");
 
 export default defineFacet((_host, self) => {
 	command(self, NavigatePdf);
 	self.contribute(Translations, messages.translations);
 	fileViewer(self, {
-		viewer: "km.pdf-viewer.pdf",
+		viewer: "mjrmyr.pdf-viewer.pdf",
 		title: messages.message("title"),
 		extensions: ["pdf"],
 		holds: "bytes",
