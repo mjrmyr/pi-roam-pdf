@@ -2,5 +2,6 @@
 	"name": "mjrmyr.pdf-viewer",
 	"version": "0.1.0",
 	"title": "PDF viewer",
-	"description": "Read PDFs with selectable text and continuous scrolling."
+	"description": "Read selectable PDFs and ask Pi to navigate, search and highlight text.",
+	"requires": ["pi.files", "pi.coding", "pi.transcript", "pi.harness"]
 }

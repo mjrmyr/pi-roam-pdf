@@ -20,7 +20,8 @@
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --test --test-timeout=120000 --test-force-exit \"test/*.test.ts\"",
-		"build:pdf": "node scripts/build-pdf.mjs"
+		"build:pdf": "node scripts/build-pdf.mjs",
+		"test:browser": "node --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=50000 --test-force-exit test/viewer.browser.ts"
 	},
 	"private": true
 }

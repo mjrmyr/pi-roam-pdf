@@ -7,7 +7,7 @@ import { changedPdf, pdfTrailer } from "./pdf-changes.ts";
 import { pdfWorkerPath } from "./pdf-worker-path.ts";
 import { GlobalWorkerOptions, getDocument, type PDFDocumentLoadingTask } from "./vendor/pdf.mjs";
 import css from "./vendor/style.mjs";
-import { EventBus, PDFLinkService, PDFViewer } from "./vendor/viewer.mjs";
+import { EventBus, PDFFindController, PDFLinkService, PDFViewer } from "./vendor/viewer.mjs";
 
 type ReadingPosition = { pageNumber: number; offset: number };
 const readingPositions = plugin("mjrmyr.pdf-viewer").pageSlot<ReadingPosition | undefined>("reading-position", {
@@ -52,7 +52,8 @@ function Reader({ file, onStatus }: FileViewerProps) {
 		GlobalWorkerOptions.workerSrc = pdfWorkerPath;
 		const eventBus = new EventBus();
 		const linkService = new PDFLinkService({ eventBus, ignoreDestinationZoom: true });
-		const options = { container, eventBus, linkService, abortSignal: controller.signal };
+		const findController = new PDFFindController({ eventBus, linkService });
+		const options = { findController, container, eventBus, linkService, abortSignal: controller.signal };
 		const viewer = new PDFViewer(options);
 		linkService.setViewer(viewer);
 		current.current = viewer;
